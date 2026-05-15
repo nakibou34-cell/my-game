@@ -5,11 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MMORPG Online - My Game</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    #c {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: -1;
+    }
+    
+    #login {
+      position: relative;
+      z-index: 10;
+    }
+  </style>
 </head>
 <body>
   <div id="login" class="login-container">
     <div class="login-box">
-      <h1>🎮 MMORPG Online</h1>
+      <h1>🐉 MMORPG Online 🌙</h1>
       <p>Bienvenue dans notre jeu en ligne!</p>
       
       <div class="form-group">
@@ -18,6 +32,15 @@
       
       <div class="form-group">
         <input id="p" type="password" placeholder="Mot de passe" class="input-field">
+      </div>
+
+      <div class="form-group">
+        <label for="class" style="color: #666; font-size: 14px;">Choisir votre classe :</label>
+        <select id="class" class="input-field">
+          <option value="guerrier">⚔️ Guerrier</option>
+          <option value="mage">🧙 Mage</option>
+          <option value="archer">🏹 Archer</option>
+        </select>
       </div>
       
       <div class="button-group">
@@ -30,5 +53,282 @@
   <canvas id="c"></canvas>
 
   <script src="client.js"></script>
+  <script>
+    // Animation du dragon et de la lune sur la page d'accueil
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let dragonX = 100;
+    let dragonY = 150;
+    let moonX = canvas.width - 150;
+    let moonY = 100;
+    let moonHealth = 100;
+    let fireballX = dragonX + 50;
+    let fireballY = dragonY;
+    let fireballs = [];
+    let dragonAngle = 0;
+    let cracks = [];
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+
+    function drawStars() {
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 100; i++) {
+        const x = (i * 123) % canvas.width;
+        const y = (i * 456) % (canvas.height * 0.6);
+        const brightness = 0.3 + Math.sin(Date.now() / 1000 + i) * 0.3;
+        ctx.globalAlpha = brightness;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawBackground() {
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, '#0a0a1a');
+      gradient.addColorStop(1, '#1a0a2e');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      drawStars();
+
+      // Montagnes lointaines
+      ctx.fillStyle = 'rgba(30, 20, 60, 0.8)';
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height * 0.5);
+      ctx.lineTo(canvas.width * 0.2, canvas.height * 0.3);
+      ctx.lineTo(canvas.width * 0.5, canvas.height * 0.25);
+      ctx.lineTo(canvas.width * 0.8, canvas.height * 0.3);
+      ctx.lineTo(canvas.width, canvas.height * 0.4);
+      ctx.lineTo(canvas.width, canvas.height);
+      ctx.lineTo(0, canvas.height);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawMoon() {
+      // Ombre de la lune
+      ctx.fillStyle = 'rgba(255, 100, 0, 0.1)';
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, 65, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Lune elle-même
+      const gradient = ctx.createRadialGradient(moonX - 20, moonY - 20, 0, moonX, moonY, 60);
+      gradient.addColorStop(0, '#ffffaa');
+      gradient.addColorStop(1, '#ffcc00');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, 60, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cratères
+      ctx.fillStyle = 'rgba(200, 150, 0, 0.6)';
+      const craterPositions = [
+        {x: -15, y: -15, r: 8},
+        {x: 15, y: 10, r: 6},
+        {x: -10, y: 25, r: 7},
+        {x: 25, y: -10, r: 5}
+      ];
+      craterPositions.forEach(crater => {
+        ctx.beginPath();
+        ctx.arc(moonX + crater.x, moonY + crater.y, crater.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Fissures sur la lune
+      ctx.strokeStyle = 'rgba(255, 100, 0, 0.8)';
+      ctx.lineWidth = 3;
+      cracks.forEach(crack => {
+        ctx.beginPath();
+        ctx.moveTo(moonX + crack.startX, moonY + crack.startY);
+        ctx.lineTo(moonX + crack.endX, moonY + crack.endY);
+        ctx.stroke();
+      });
+
+      // Aura rougeâtre (dégâts)
+      ctx.strokeStyle = `rgba(255, ${Math.max(50, 150 - moonHealth)}, 0, ${1 - moonHealth / 100})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, 65, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawDragon() {
+      ctx.save();
+      ctx.translate(dragonX, dragonY);
+
+      // Corps du dragon
+      ctx.fillStyle = '#8B0000';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 40, 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tête du dragon
+      ctx.fillStyle = '#A50000';
+      ctx.beginPath();
+      ctx.arc(35, -10, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Yeux brillants
+      ctx.fillStyle = '#ffff00';
+      ctx.beginPath();
+      ctx.arc(42, -15, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(44, -15, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cornes
+      ctx.strokeStyle = '#8B0000';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(30, -25);
+      ctx.lineTo(25, -40);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(40, -28);
+      ctx.lineTo(45, -45);
+      ctx.stroke();
+
+      // Ailes animées
+      ctx.fillStyle = 'rgba(139, 0, 0, 0.7)';
+      dragonAngle = Math.sin(Date.now() / 300) * 0.5;
+      
+      // Aile gauche
+      ctx.save();
+      ctx.translate(-30, 0);
+      ctx.rotate(dragonAngle);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 35, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Aile droite
+      ctx.save();
+      ctx.translate(30, 0);
+      ctx.rotate(-dragonAngle);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 35, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Queue
+      ctx.strokeStyle = '#8B0000';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-40, 5);
+      ctx.quadraticCurveTo(-60, 20, -50, 40);
+      ctx.stroke();
+
+      // Gueule ouverte
+      ctx.fillStyle = '#ffaa00';
+      ctx.beginPath();
+      ctx.arc(50, -8, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // Animation du dragon
+      dragonY = 150 + Math.sin(Date.now() / 500) * 30;
+    }
+
+    function drawFireball(fireball) {
+      const gradient = ctx.createRadialGradient(fireball.x - 5, fireball.y - 5, 0, fireball.x, fireball.y, 10);
+      gradient.addColorStop(0, '#ffff00');
+      gradient.addColorStop(1, '#ff4400');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(fireball.x, fireball.y, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Traînée de feu
+      ctx.strokeStyle = 'rgba(255, 100, 0, 0.5)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(fireball.x, fireball.y);
+      ctx.lineTo(fireball.x - fireball.vx * 5, fireball.y - fireball.vy * 5);
+      ctx.stroke();
+    }
+
+    function createFireball() {
+      fireballs.push({
+        x: dragonX + 50,
+        y: dragonY - 10,
+        vx: (moonX - (dragonX + 50)) / 100 + (Math.random() - 0.5) * 2,
+        vy: (moonY - (dragonY - 10)) / 100 + (Math.random() - 0.5) * 2,
+        life: 100
+      });
+    }
+
+    function updateFireballs() {
+      for (let i = fireballs.length - 1; i >= 0; i--) {
+        let fb = fireballs[i];
+        fb.x += fb.vx;
+        fb.y += fb.vy;
+        fb.life--;
+
+        // Collision avec la lune
+        const dist = Math.sqrt((fb.x - moonX) ** 2 + (fb.y - moonY) ** 2);
+        if (dist < 60) {
+          moonHealth -= 3;
+          fireballs.splice(i, 1);
+
+          // Créer une fissure
+          const angle = Math.atan2(fb.y - moonY, fb.x - moonX);
+          cracks.push({
+            startX: Math.cos(angle) * 40,
+            startY: Math.sin(angle) * 40,
+            endX: Math.cos(angle) * 60,
+            endY: Math.sin(angle) * 60
+          });
+
+          if (cracks.length > 5) cracks.shift();
+        }
+
+        if (fb.life <= 0) {
+          fireballs.splice(i, 1);
+        }
+      }
+    }
+
+    let fireballCooldown = 0;
+    function animate() {
+      drawBackground();
+      drawMoon();
+      drawDragon();
+
+      // Afficher les boules de feu
+      fireballs.forEach(fb => drawFireball(fb));
+
+      // Créer une boule de feu
+      fireballCooldown--;
+      if (fireballCooldown <= 0) {
+        createFireball();
+        fireballCooldown = 80;
+      }
+
+      updateFireballs();
+
+      // Afficher la santé de la lune
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('Santé Lune: ' + Math.max(0, Math.floor(moonHealth)) + '%', canvas.width / 2, 50);
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
 </body>
 </html>
